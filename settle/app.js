@@ -362,8 +362,9 @@ async function saveExpense(form){
     const photo=await imageData(image);payload.photo=photo.base64;payload.photoMime=photo.mime;
   }else if(f.get('removeReceipt'))payload.photo=null;
   await send('expense.save',payload);
-  closeModal();notify(editing?'支出を更新しました。':'支出を登録しました。');
-  editing=null;await loadState();
+  const wasEditing=!!editing;
+  closeModal();notify(wasEditing?'支出を更新しました。':'支出を登録しました。');
+  await loadState();
 }
 async function copyText(value){
   try{await navigator.clipboard.writeText(value);notify('コピーしました。');}
