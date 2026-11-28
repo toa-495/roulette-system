@@ -114,3 +114,14 @@ details summary{cursor:pointer;font-weight:730}
 .visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
 @media(max-width:750px){#app{padding:18px 13px 54px}.panel{padding:16px}.home-hero{padding:22px 4px 25px}.two-col{grid-template-columns:minmax(0,1fr)}.three-col{grid-template-columns:repeat(2,minmax(0,1fr))}.top-caption{display:none}.dashboard-head{gap:8px}.expense-row{align-items:flex-start}.amount{font-size:17px}}
 @media(max-width:400px){.three-col{grid-template-columns:minmax(0,1fr)}.mini-grid{grid-template-columns:minmax(0,1fr)}.mode-card{min-height:145px;padding:20px}.custom-grid{grid-template-columns:minmax(0,1fr) 95px}}
+
+/* Event creation member count fields */
+.create-member-count{display:flex;align-items:center;gap:12px;max-width:180px}
+.create-member-count input{width:112px!important;text-align:center;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.create-member-count>span{font-weight:760;color:var(--soft)}
+.form-section-title{font-weight:750}
+.create-member-fields{display:grid;gap:12px;padding:14px;background:#f6f6f1;border:1px solid var(--line);border-radius:14px;max-height:460px;overflow-y:auto}
+.create-member-field{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center}
+.create-member-field label{font-size:13px;color:var(--soft)}
+.create-member-field input{min-height:43px!important}
+@media(max-width:400px){.create-member-field{grid-template-columns:1fr;gap:4px}}
