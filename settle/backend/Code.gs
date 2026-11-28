@@ -82,6 +82,7 @@ function find_(name,id,column){
   column=column||0;
   return rows_(name).find(item=>String(item.value[column])===String(id))||null;
 }
+function findRequest_(requestId){const item=find_('Requests',requestId,0);return item?item.value:null;}
 function safeCell_(value){
   if(typeof value==='string'&&/^[=+\-@]/.test(value))return "'"+value;
   return value;
