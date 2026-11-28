@@ -6,6 +6,8 @@ const configured=urlPattern.test(GAS_URL);
 const STORE='minna-settle-events-v1';
 const ACTOR='minna-settle-actor:';
 let view='home',data=null,invite='',eventId='',busy=false,networkError='',lastUpdate=0,editing=null;
+let newEventMemberCount=2;
+let newEventMemberDrafts=['',''];
 const maxImageBytes=1500000;
 function escapeHTML(value){
   return String(value??'').replace(/[&<>"']/g,char=>({
@@ -132,14 +134,24 @@ function renderHome(){
     '<section class="section"><div class="panel soft"><h3>このアプリでできること</h3>'+
     '<p class="muted" style="margin:0">支出名・立替者・割り勘・個別負担・レシートの写真を記録。最後に、誰が誰にいくら払えばいいかを自動で計算します。</p></div></section>';
 }
+function memberNameFields(count,names=newEventMemberDrafts){
+  return Array.from({length:count},(_,i)=>
+    '<div class="field create-member-field"><label for="create-member-'+i+'">メンバー '+(i+1)+'</label>'+
+    '<input id="create-member-'+i+'" name="memberName" type="text" data-member-index="'+i+
+    '" required maxlength="40" autocomplete="off" placeholder="名前を入力" value="'+e(names[i]||'')+'"></div>'
+  ).join('');
+}
 function renderCreate(){
   return messagePanel()+'<div class="section-head"><h1>イベントを作成</h1>'+
     '<button type="button" class="btn btn-secondary" data-action="home">戻る</button></div>'+
     '<div class="two-col"><section class="panel"><form id="create-event" class="form">'+
     '<div class="field"><label for="event-title">イベント名</label><input id="event-title" name="title" required maxlength="90" placeholder="例：週末の旅行"></div>'+
-    '<div class="field"><label for="member-lines">参加メンバー</label>'+
-    '<textarea id="member-lines" name="members" required rows="6" placeholder="例：\nあおい\nたくみ\nゆい"></textarea>'+
-    '<p class="hint">1行に1人ずつ。あとから追加できます。</p></div>'+
+    '<div class="field"><label for="member-count">参加人数</label>'+
+    '<div class="create-member-count"><input id="member-count" name="memberCount" type="number" required min="1" max="60" step="1" inputmode="numeric" value="'+newEventMemberCount+'" aria-describedby="member-count-hint">'+
+    '<span>人</span></div><p class="hint" id="member-count-hint">1〜60人。人数を変えると、名前の入力欄が増減します。</p></div>'+
+    '<div class="field"><span class="form-section-title">メンバー名</span>'+
+    '<div id="create-member-fields" class="create-member-fields">'+memberNameFields(newEventMemberCount)+'</div>'+
+    '<p class="hint">1枠につき1人。イベント作成後もメンバーを追加できます。</p></div>'+
     '<div class="field"><label for="create-pass">合言葉</label>'+
     '<input id="create-pass" name="passphrase" type="password" required minlength="6" maxlength="100" autocomplete="new-password" placeholder="6文字以上">'+
     '<p class="hint">イベントIDから参加するときに使います。URLには合言葉を載せません。</p></div>'+
@@ -174,6 +186,7 @@ function renderDashboard(){
     '<span class="event-id">イベントID：'+e(event.id)+'</span></div><div class="actions">'+
     '<button class="btn btn-secondary" type="button" data-action="copy-id">IDをコピー</button>'+
     '<button class="btn btn-secondary" type="button" data-action="share-link">招待URLを共有</button>'+
+    '<button class="btn btn-secondary" type="button" data-action="member-add">＋ メンバー追加</button>'+
     '<button class="btn btn-secondary" type="button" data-action="refresh">更新</button></div></div>'+
     '<div class="panel soft" style="margin-bottom:18px"><div class="row wrap"><div><strong>操作するメンバー</strong>'+
     '<p class="hint">登録者の表示名に使います。本人認証はありません。</p></div>'+
@@ -385,7 +398,7 @@ async function handleAction(button){
   const action=button.dataset.action,key=button.dataset.key;
   switch(action){
     case 'home':goHome();return;
-    case 'new-event':view='create';render();return;
+    case 'new-event':newEventMemberCount=2;newEventMemberDrafts=['',''];view='create';render();return;
     case 'join-event':view='join';render();return;
     case 'resume-event':{
       const entry=storeGet().find(x=>x.id===key);
@@ -435,6 +448,20 @@ document.addEventListener('change',ev=>{
   }
 });
 document.addEventListener('input',ev=>{
+  if(ev.target.id==='member-count'){
+    const raw=String(ev.target.value).trim();
+    if(!/^(?:[1-9]|[1-5]\d|60)$/.test(raw))return;
+    const target=Number(raw);
+    if(target===newEventMemberCount)return;
+    newEventMemberCount=target;
+    const fields=$('create-member-fields');
+    if(fields)fields.innerHTML=memberNameFields(target);
+    return;
+  }
+  if(ev.target.matches('[data-member-index]')){
+    newEventMemberDrafts[Number(ev.target.dataset.memberIndex)]=ev.target.value;
+    return;
+  }
   if(ev.target.matches('[data-custom-share]'))updateCustomSum();
 });
 document.addEventListener('submit',async ev=>{
@@ -444,8 +471,12 @@ document.addEventListener('submit',async ev=>{
   await withSubmit(form,async()=>{
     const f=new FormData(form);
     if(form.id==='create-event'){
-      const names=String(f.get('members')||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-      if(names.length<1)err('メンバーを1人以上登録してください。');
+      const count=Number(f.get('memberCount'));
+      if(!Number.isInteger(count)||count<1||count>60)err('参加人数は1〜60人の整数で入力してください。');
+      const names=f.getAll('memberName').map(x=>String(x).trim());
+      if(names.length!==count||names.some(name=>!name))err('人数分のメンバー名をすべて入力してください。');
+      if(new Set(names.map(name=>name.toLocaleLowerCase('ja'))).size!==names.length)
+        err('同じ名前のメンバーがいます。');
       const result=await send('event.create',{title:f.get('title'),passphrase:f.get('passphrase'),members:names});
       go(result.event.id,result.invite,result.event.title);
       await loadState();notify('イベントを作成しました！');
